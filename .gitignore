@@ -22,4 +22,5 @@ vendor/
 /.opencode-skills/
 README prod.md
 public/hot
+/public/storage
 siakad-stimi-yapmi-master/
