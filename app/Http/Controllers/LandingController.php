@@ -32,7 +32,7 @@ class LandingController extends Controller
         $studyPrograms = StudyProgram::with('category')->where('status', 'Aktif (Tampil)')->get();
         $scholarships = Scholarship::with('category')->where('status', 'Aktif (Tampil)')->latest()->take(2)->get();
 
-        $webinar = Post::with('category')->where('type', 'webinar')->where('status', 'Aktif (Tampil)')->latest()->first();
+        $webinars = Post::getUpcomingWebinars(5);
         $announcements = Post::with('category')->where('type', 'pengumuman')->where('status', 'Aktif (Tampil)')->latest()->take(3)->get();
         $news = Post::with('category')->where('type', 'berita')->where('status', 'Aktif (Tampil)')->latest()->take(3)->get();
 
@@ -41,7 +41,8 @@ class LandingController extends Controller
             'testimonials' => $testimonials,
             'studyPrograms' => $studyPrograms,
             'scholarships' => $scholarships,
-            'webinar' => $webinar,
+            'webinars' => $webinars,
+            'webinar' => $webinars->first(),
             'announcements' => $announcements,
             'news' => $news,
         ]);
@@ -110,7 +111,15 @@ class LandingController extends Controller
             }
         }
 
-        $posts = $query->get();
+        $posts = Post::filterActiveWebinars($query->get());
+        if ($selectedType === 'webinar') {
+            $now = \Carbon\Carbon::now(Post::EVENT_TIMEZONE);
+            $posts = $posts->sortBy(function (Post $post) use ($now) {
+                $statusRank = $post->getEventStatusValue($now) === 'ongoing' ? 0 : 1;
+                $startTs = $post->getEventStartCarbon()?->timestamp ?? PHP_INT_MAX;
+                return sprintf('%d-%012d', $statusRank, $startTs);
+            })->values();
+        }
         $categories = PostCategory::all();
 
         return Inertia::render('Berita', [
@@ -159,28 +168,31 @@ class LandingController extends Controller
 
         $relatedPosts = collect();
         if ($post) {
-            $relatedPosts = Post::with('category')
-                ->where('id', '!=', $post->id)
-                ->where('status', 'Aktif (Tampil)')
-                ->where('type', $post->type)
-                ->latest()
-                ->take(3)
-                ->get();
-
-            if ($relatedPosts->isEmpty()) {
-                $relatedPosts = Post::with('category')
+            $relatedPosts = Post::filterActiveWebinars(
+                Post::with('category')
                     ->where('id', '!=', $post->id)
                     ->where('status', 'Aktif (Tampil)')
+                    ->where('type', $post->type)
                     ->latest()
-                    ->take(3)
-                    ->get();
+                    ->get()
+            )->take(3)->values();
+
+            if ($relatedPosts->isEmpty()) {
+                $relatedPosts = Post::filterActiveWebinars(
+                    Post::with('category')
+                        ->where('id', '!=', $post->id)
+                        ->where('status', 'Aktif (Tampil)')
+                        ->latest()
+                        ->get()
+                )->take(3)->values();
             }
         } else {
-            $relatedPosts = Post::with('category')
-                ->where('status', 'Aktif (Tampil)')
-                ->latest()
-                ->take(3)
-                ->get();
+            $relatedPosts = Post::filterActiveWebinars(
+                Post::with('category')
+                    ->where('status', 'Aktif (Tampil)')
+                    ->latest()
+                    ->get()
+            )->take(3)->values();
         }
 
         return Inertia::render('BeritaDetail', [

@@ -220,6 +220,7 @@ interface LandingProps {
   testimonials?: TestimonialItem[]
   studyPrograms?: any[]
   scholarships?: any[]
+  webinars?: any[]
   webinar?: any | null
   announcements?: any[]
   news?: any[]
@@ -262,6 +263,7 @@ export default function Landing({
   testimonials: serverTestimonials = [],
   studyPrograms: serverStudyPrograms = [],
   scholarships: serverScholarships = [],
+  webinars: serverWebinars = [],
   webinar: serverWebinar = null,
   announcements: serverAnnouncements = [],
   news: serverNews = [],
@@ -293,6 +295,20 @@ export default function Landing({
     : programsData
   const [landingSlide, setLandingSlide] = useState(0)
   const visibleLandingSlide = landingSlide % landingSlides.length
+  const effectiveWebinars = (serverWebinars && serverWebinars.length > 0)
+    ? serverWebinars.slice(0, 5)
+    : (serverWebinar ? [serverWebinar] : [])
+  const [webinarSlide, setWebinarSlide] = useState(0)
+  const visibleWebinarSlide = effectiveWebinars.length > 0 ? webinarSlide % effectiveWebinars.length : 0
+  const activeWebinar = effectiveWebinars[visibleWebinarSlide] || null
+
+  useEffect(() => {
+    if (effectiveWebinars.length <= 1) return
+    const timer = setInterval(() => {
+      setWebinarSlide((prev) => (prev + 1) % effectiveWebinars.length)
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [effectiveWebinars.length])
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
@@ -658,44 +674,44 @@ export default function Landing({
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center relative z-10">
                 <div className="lg:col-span-7">
-                  {serverWebinar ? (
+                  {activeWebinar ? (
                     <div>
                       <div className="flex flex-wrap items-center gap-3 sm:gap-4 mb-4">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f87171] text-white text-[11px] font-extrabold uppercase tracking-wider shadow-sm">
+                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-white text-[11px] font-extrabold uppercase tracking-wider shadow-sm ${activeWebinar.event_status === 'ongoing' ? 'bg-emerald-500' : 'bg-[#f87171]'}`}>
                           <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                          {serverWebinar.badge_label || 'LIVE WEBINAR'}
+                          {activeWebinar.event_status === 'ongoing' ? 'LIVE SEKARANG' : (activeWebinar.badge_label || 'LIVE WEBINAR')}
                         </span>
-                        {serverWebinar.event_date && (
+                        {(activeWebinar.formatted_event_date || activeWebinar.event_date) && (
                           <span className="text-xs text-slate-500 font-medium inline-flex items-center gap-1.5">
                             <Calendar size={13} className="text-slate-400" />
-                            {serverWebinar.event_date}
+                            {activeWebinar.formatted_event_date || activeWebinar.event_date}
                           </span>
                         )}
-                        {serverWebinar.event_time && (
+                        {(activeWebinar.formatted_event_time || activeWebinar.event_time) && (
                           <span className="text-xs text-slate-500 font-medium inline-flex items-center gap-1.5">
                             <Clock size={13} className="text-slate-400" />
-                            {serverWebinar.event_time}
+                            {activeWebinar.formatted_event_time || activeWebinar.event_time}
                           </span>
                         )}
                       </div>
 
-                      <Link href={`/berita/${serverWebinar.slug}`} className="group block">
+                      <Link href={`/berita/${activeWebinar.slug}`} className="group block">
                         <h2 className="text-2xl sm:text-3xl lg:text-[2rem] font-extrabold text-[#19355a] group-hover:text-blue-700 transition-colors tracking-tight leading-snug">
-                          {serverWebinar.title}
+                          {activeWebinar.title}
                         </h2>
                       </Link>
 
-                      {serverWebinar.excerpt && (
+                      {activeWebinar.excerpt && (
                         <p className="mt-4 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-xl">
-                          {serverWebinar.excerpt}
+                          {activeWebinar.excerpt}
                         </p>
                       )}
 
                       <div className="mt-7 flex flex-wrap items-center gap-4">
-                        {serverWebinar.event_link ? (
-                          serverWebinar.event_link.startsWith('http://') || serverWebinar.event_link.startsWith('https://') ? (
+                        {activeWebinar.event_link ? (
+                          activeWebinar.event_link.startsWith('http://') || activeWebinar.event_link.startsWith('https://') ? (
                             <a
-                              href={serverWebinar.event_link}
+                              href={activeWebinar.event_link}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#284f7a] hover:bg-[#1d3d61] text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer"
@@ -706,7 +722,7 @@ export default function Landing({
                             </a>
                           ) : (
                             <Link
-                              href={serverWebinar.event_link}
+                              href={activeWebinar.event_link}
                               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#284f7a] hover:bg-[#1d3d61] text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer"
                             >
                               <Ticket size={16} />
@@ -715,7 +731,7 @@ export default function Landing({
                           )
                         ) : (
                           <Link
-                            href={`/berita/${serverWebinar.slug}`}
+                            href={`/berita/${activeWebinar.slug}`}
                             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#284f7a] hover:bg-[#1d3d61] text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer"
                           >
                             <Ticket size={16} />
@@ -730,6 +746,45 @@ export default function Landing({
                           <ChevronRight size={15} />
                         </Link>
                       </div>
+
+                      {effectiveWebinars.length > 1 && (
+                        <div className="mt-6 flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setWebinarSlide((prev) => (prev - 1 + effectiveWebinars.length) % effectiveWebinars.length)}
+                            className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition cursor-pointer"
+                            aria-label="Event sebelumnya"
+                          >
+                            <ChevronLeft size={16} />
+                          </button>
+                          <div className="flex items-center gap-1.5">
+                            {effectiveWebinars.map((item, idx) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => setWebinarSlide(idx)}
+                                aria-label={`Lihat event ${idx + 1}`}
+                                className={`h-2 rounded-full transition-all cursor-pointer ${
+                                  idx === visibleWebinarSlide
+                                    ? 'w-6 bg-[#284f7a]'
+                                    : 'w-2 bg-slate-300 hover:bg-slate-400'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setWebinarSlide((prev) => (prev + 1) % effectiveWebinars.length)}
+                            className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition cursor-pointer"
+                            aria-label="Event berikutnya"
+                          >
+                            <ChevronRight size={16} />
+                          </button>
+                          <span className="text-[11px] font-semibold text-slate-400 ml-1">
+                            {visibleWebinarSlide + 1} / {effectiveWebinars.length}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="py-4">

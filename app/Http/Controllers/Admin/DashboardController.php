@@ -1174,11 +1174,12 @@ class DashboardController extends Controller
             'content' => 'nullable|string',
             'author' => 'nullable|string|max:100',
             'read_time' => 'nullable|string|max:50',
-            'event_date' => 'nullable|string|max:100',
-            'event_time' => 'nullable|string|max:100',
+            'event_date' => 'required_if:type,webinar|nullable|date_format:Y-m-d',
+            'event_time' => 'required_if:type,webinar|nullable|date_format:H:i',
+            'event_end_time' => 'required_if:type,webinar|nullable|date_format:H:i|after:event_time',
             'event_link' => 'nullable|string|max:255',
             'badge_label' => 'nullable|string|max:50',
-            'status' => 'required|string|max:50',
+            'status' => 'required_unless:type,webinar|nullable|string|max:50',
             'image' => 'nullable',
         ]);
 
@@ -1198,11 +1199,12 @@ class DashboardController extends Controller
             'content' => $validated['content'] ?? null,
             'author' => !empty($validated['author']) ? trim($validated['author']) : 'Tim Gen-U',
             'read_time' => !empty($validated['read_time']) ? trim($validated['read_time']) : null,
-            'event_date' => !empty($validated['event_date']) ? trim($validated['event_date']) : null,
-            'event_time' => !empty($validated['event_time']) ? trim($validated['event_time']) : null,
+            'event_date' => ($validated['type'] === 'webinar' && !empty($validated['event_date'])) ? trim($validated['event_date']) : null,
+            'event_time' => ($validated['type'] === 'webinar' && !empty($validated['event_time'])) ? trim($validated['event_time']) : null,
+            'event_end_time' => ($validated['type'] === 'webinar' && !empty($validated['event_end_time'])) ? trim($validated['event_end_time']) : null,
             'event_link' => !empty($validated['event_link']) ? trim($validated['event_link']) : null,
             'badge_label' => !empty($validated['badge_label']) ? trim($validated['badge_label']) : null,
-            'status' => $validated['status'] ?? 'Aktif (Tampil)',
+            'status' => $validated['type'] === 'webinar' ? 'Aktif (Tampil)' : ($validated['status'] ?? 'Aktif (Tampil)'),
             'published_at' => now(),
         ];
 
@@ -1228,11 +1230,12 @@ class DashboardController extends Controller
             'content' => 'nullable|string',
             'author' => 'nullable|string|max:100',
             'read_time' => 'nullable|string|max:50',
-            'event_date' => 'nullable|string|max:100',
-            'event_time' => 'nullable|string|max:100',
+            'event_date' => 'required_if:type,webinar|nullable|date_format:Y-m-d',
+            'event_time' => 'required_if:type,webinar|nullable|date_format:H:i',
+            'event_end_time' => 'required_if:type,webinar|nullable|date_format:H:i|after:event_time',
             'event_link' => 'nullable|string|max:255',
             'badge_label' => 'nullable|string|max:50',
-            'status' => 'required|string|max:50',
+            'status' => 'required_unless:type,webinar|nullable|string|max:50',
             'image' => 'nullable',
         ]);
 
@@ -1244,11 +1247,12 @@ class DashboardController extends Controller
             'content' => $validated['content'] ?? null,
             'author' => !empty($validated['author']) ? trim($validated['author']) : 'Tim Gen-U',
             'read_time' => !empty($validated['read_time']) ? trim($validated['read_time']) : null,
-            'event_date' => !empty($validated['event_date']) ? trim($validated['event_date']) : null,
-            'event_time' => !empty($validated['event_time']) ? trim($validated['event_time']) : null,
+            'event_date' => ($validated['type'] === 'webinar' && !empty($validated['event_date'])) ? trim($validated['event_date']) : null,
+            'event_time' => ($validated['type'] === 'webinar' && !empty($validated['event_time'])) ? trim($validated['event_time']) : null,
+            'event_end_time' => ($validated['type'] === 'webinar' && !empty($validated['event_end_time'])) ? trim($validated['event_end_time']) : null,
             'event_link' => !empty($validated['event_link']) ? trim($validated['event_link']) : null,
             'badge_label' => !empty($validated['badge_label']) ? trim($validated['badge_label']) : null,
-            'status' => $validated['status'] ?? 'Aktif (Tampil)',
+            'status' => $validated['type'] === 'webinar' ? 'Aktif (Tampil)' : ($validated['status'] ?? 'Aktif (Tampil)'),
         ];
 
         if ($request->hasFile('image')) {

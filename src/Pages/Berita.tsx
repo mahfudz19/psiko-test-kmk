@@ -274,7 +274,7 @@ export default function BeritaPage({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-stretch">
               {posts.map((post) => {
-                const displayImage = post.image_url || post.image || '/landing-about-campus.jpg'
+                const displayImage = post.image_url || post.image || null
                 const isWebinar = post.type === 'webinar'
                 const isAnnouncement = post.type === 'pengumuman'
 
@@ -285,7 +285,7 @@ export default function BeritaPage({
                     : post.category?.badge_color || 'bg-blue-100 text-blue-700'
 
                 const badgeText = isWebinar
-                  ? (post.badge_label || 'LIVE WEBINAR')
+                  ? (post.event_status === 'ongoing' ? 'LIVE SEKARANG' : (post.badge_label || 'LIVE WEBINAR'))
                   : isAnnouncement
                     ? (post.badge_label || 'PENGUMUMAN')
                     : (post.category?.name || 'BERITA')
@@ -297,11 +297,31 @@ export default function BeritaPage({
                   >
                     <div>
                       <div className="relative aspect-[16/9] w-full bg-slate-100 overflow-hidden">
-                        <img
-                          src={displayImage}
-                          alt={post.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
+                        {displayImage ? (
+                          <img
+                            src={displayImage}
+                            alt={post.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div
+                            className={`w-full h-full flex items-center justify-center ${
+                              isWebinar
+                                ? 'bg-rose-50 text-rose-300'
+                                : isAnnouncement
+                                  ? 'bg-emerald-50 text-emerald-300'
+                                  : 'bg-blue-50 text-blue-300'
+                            }`}
+                          >
+                            {isWebinar ? (
+                              <Ticket size={48} strokeWidth={1.5} />
+                            ) : isAnnouncement ? (
+                              <Megaphone size={48} strokeWidth={1.5} />
+                            ) : (
+                              <BookOpen size={48} strokeWidth={1.5} />
+                            )}
+                          </div>
+                        )}
                         <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5">
                           <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider shadow-sm ${badgeBg}`}>
                             {isWebinar && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
@@ -314,12 +334,14 @@ export default function BeritaPage({
                         <div className="flex items-center justify-between text-xs text-slate-400 mb-3 gap-2 flex-wrap">
                           <span className="flex items-center gap-1 font-medium">
                             <Calendar size={13} className="text-slate-400" />
-                            {isWebinar && post.event_date ? post.event_date : post.formatted_date || post.created_at}
+                            {isWebinar && (post.formatted_event_date || post.event_date)
+                              ? (post.formatted_event_date || post.event_date)
+                              : post.formatted_date || post.created_at}
                           </span>
-                          {isWebinar && post.event_time && (
+                          {isWebinar && (post.formatted_event_time || post.event_time) && (
                             <span className="flex items-center gap-1 font-medium text-slate-500">
                               <Clock size={13} className="text-slate-400" />
-                              {post.event_time}
+                              {post.formatted_event_time || post.event_time}
                             </span>
                           )}
                           {!isWebinar && post.read_time && (
