@@ -41,6 +41,10 @@ export interface PostItem {
   read_time?: string | null
   event_date?: string | null
   event_time?: string | null
+  event_end_time?: string | null
+  event_status?: 'upcoming' | 'ongoing' | 'ended' | null
+  formatted_event_date?: string | null
+  formatted_event_time?: string | null
   event_link?: string | null
   badge_label?: string | null
   status?: string
@@ -206,18 +210,18 @@ export default function BeritaDetail({
                 <div className="flex flex-wrap items-center gap-3 mb-6">
                   <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-rose-500 text-white text-xs font-extrabold uppercase tracking-wider shadow-md">
                     <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                    {post.badge_label || 'LIVE WEBINAR'}
+                    {post.event_status === 'ongoing' ? 'LIVE SEKARANG' : (post.badge_label || 'LIVE WEBINAR')}
                   </span>
-                  {post.event_date && (
+                  {(post.formatted_event_date || post.event_date) && (
                     <span className="inline-flex items-center gap-1.5 text-xs text-blue-100/90 font-medium bg-white/10 px-3 py-1 rounded-full">
                       <Calendar size={13} />
-                      {post.event_date}
+                      {post.formatted_event_date || post.event_date}
                     </span>
                   )}
-                  {post.event_time && (
+                  {(post.formatted_event_time || post.event_time) && (
                     <span className="inline-flex items-center gap-1.5 text-xs text-blue-100/90 font-medium bg-white/10 px-3 py-1 rounded-full">
                       <Clock size={13} />
-                      {post.event_time}
+                      {post.formatted_event_time || post.event_time}
                     </span>
                   )}
                 </div>
@@ -305,6 +309,16 @@ export default function BeritaDetail({
                   </div>
                 )}
               </div>
+
+              {displayImage && (
+                <div className="mt-6 rounded-2xl overflow-hidden border border-slate-100 shadow-sm">
+                  <img
+                    src={displayImage}
+                    alt={post.title}
+                    className="w-full h-auto aspect-video object-cover"
+                  />
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -373,10 +387,21 @@ export default function BeritaDetail({
             <div className="lg:col-span-8">
               <div className="bg-white rounded-3xl border border-slate-100 p-7 sm:p-10 shadow-sm">
                 {isWebinar && (
-                  <h3 className="text-lg font-bold text-slate-900 pb-4 mb-6 border-b border-slate-100 flex items-center gap-2">
-                    <Sparkles size={18} className="text-blue-600" />
-                    <span>Deskripsi &amp; Agenda Kegiatan</span>
-                  </h3>
+                  <>
+                    {displayImage && (
+                      <div className="rounded-2xl overflow-hidden border border-slate-100 shadow-sm mb-6">
+                        <img
+                          src={displayImage}
+                          alt={post.title}
+                          className="w-full h-auto aspect-video object-cover"
+                        />
+                      </div>
+                    )}
+                    <h3 className="text-lg font-bold text-slate-900 pb-4 mb-6 border-b border-slate-100 flex items-center gap-2">
+                      <Sparkles size={18} className="text-blue-600" />
+                      <span>Deskripsi &amp; Agenda Kegiatan</span>
+                    </h3>
+                  </>
                 )}
 
                 {post.content ? (
@@ -443,14 +468,14 @@ export default function BeritaDetail({
                       <Calendar size={18} className="text-blue-600 shrink-0 mt-0.5" />
                       <div>
                         <span className="text-slate-400 text-xs block">Hari &amp; Tanggal</span>
-                        <strong className="text-slate-800 font-semibold">{post.event_date || 'Akan diumumkan'}</strong>
+                        <strong className="text-slate-800 font-semibold">{post.formatted_event_date || post.event_date || 'Akan diumumkan'}</strong>
                       </div>
                     </div>
                     <div className="flex items-start gap-3">
                       <Clock size={18} className="text-blue-600 shrink-0 mt-0.5" />
                       <div>
                         <span className="text-slate-400 text-xs block">Waktu Pelaksanaan</span>
-                        <strong className="text-slate-800 font-semibold">{post.event_time || 'Sesuai Jadwal'}</strong>
+                        <strong className="text-slate-800 font-semibold">{post.formatted_event_time || post.event_time || 'Sesuai Jadwal'}</strong>
                       </div>
                     </div>
                   </div>

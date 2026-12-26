@@ -49,6 +49,10 @@ export interface PostItem {
   read_time?: string | null
   event_date?: string | null
   event_time?: string | null
+  event_end_time?: string | null
+  event_status?: 'upcoming' | 'ongoing' | 'ended' | null
+  formatted_event_date?: string | null
+  formatted_event_time?: string | null
   event_link?: string | null
   badge_label?: string | null
   status: string
@@ -101,14 +105,65 @@ export default function AdminBeritaArtikel({
   const [formContent, setFormContent] = useState('')
   const [formReadTime, setFormReadTime] = useState('5 Menit Baca')
   const [formEventDate, setFormEventDate] = useState('')
+  const [formEventDateDisplay, setFormEventDateDisplay] = useState('')
   const [formEventTime, setFormEventTime] = useState('')
+  const [formEventEndTime, setFormEventEndTime] = useState('')
   const [formEventLink, setFormEventLink] = useState('')
   const [formBadgeLabel, setFormBadgeLabel] = useState('')
   const [formStatus, setFormStatus] = useState('Aktif (Tampil)')
+  const [formError, setFormError] = useState<string | null>(null)
   const [formImageFile, setFormImageFile] = useState<File | null>(null)
   const [formImagePreview, setFormImagePreview] = useState<string | null>(null)
 
   const imageInputRef = useRef<HTMLInputElement>(null)
+  const eventDateInputRef = useRef<HTMLInputElement>(null)
+
+  const formatIsoToDmy = (iso: string): string => {
+    const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    if (!match) return ''
+    return `${match[3]}/${match[2]}/${match[1]}`
+  }
+
+  const parseDmyToIso = (dmy: string): string => {
+    const match = dmy.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+    if (!match) return ''
+    const day = Number(match[1])
+    const month = Number(match[2])
+    const year = Number(match[3])
+    const dt = new Date(year, month - 1, day)
+    if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) {
+      return ''
+    }
+    return `${match[3]}-${match[2]}-${match[1]}`
+  }
+
+  const handleEventDateDisplayChange = (value: string) => {
+    const digits = value.replace(/\D/g, '').slice(0, 8)
+    let formatted = digits
+    if (digits.length > 4) {
+      formatted = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`
+    } else if (digits.length > 2) {
+      formatted = `${digits.slice(0, 2)}/${digits.slice(2)}`
+    }
+    setFormEventDateDisplay(formatted)
+    setFormEventDate(formatted.length === 10 ? parseDmyToIso(formatted) : '')
+  }
+
+  const openEventDatePicker = () => {
+    const el = eventDateInputRef.current
+    if (!el) return
+    if (typeof (el as HTMLInputElement & { showPicker?: () => void }).showPicker === 'function') {
+      (el as HTMLInputElement & { showPicker: () => void }).showPicker()
+    } else {
+      el.focus()
+      el.click()
+    }
+  }
+
+  const hours24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+  const minutes60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
+  const [startHour, startMinute] = formEventTime ? formEventTime.slice(0, 5).split(':') : ['', '']
+  const [endHour, endMinute] = formEventEndTime ? formEventEndTime.slice(0, 5).split(':') : ['', '']
 
   const handleOpenAddCategory = () => {
     setEditingCategory(null)
@@ -169,10 +224,13 @@ export default function AdminBeritaArtikel({
     setFormContent('')
     setFormReadTime('5 Menit Baca')
     setFormEventDate('')
+    setFormEventDateDisplay('')
     setFormEventTime('')
+    setFormEventEndTime('')
     setFormEventLink('')
     setFormBadgeLabel('')
     setFormStatus('Aktif (Tampil)')
+    setFormError(null)
     setFormImageFile(null)
     setFormImagePreview(null)
     setViewMode('form')
@@ -186,11 +244,15 @@ export default function AdminBeritaArtikel({
     setFormExcerpt(item.excerpt || '')
     setFormContent(item.content || '')
     setFormReadTime(item.read_time || '5 Menit Baca')
-    setFormEventDate(item.event_date || '')
-    setFormEventTime(item.event_time || '')
+    const validIsoDate = item.event_date && /^\d{4}-\d{2}-\d{2}$/.test(item.event_date) ? item.event_date : ''
+    setFormEventDate(validIsoDate)
+    setFormEventDateDisplay(validIsoDate ? formatIsoToDmy(validIsoDate) : '')
+    setFormEventTime(item.event_time && /^\d{2}:\d{2}/.test(item.event_time) ? item.event_time.slice(0, 5) : '')
+    setFormEventEndTime(item.event_end_time && /^\d{2}:\d{2}/.test(item.event_end_time) ? item.event_end_time.slice(0, 5) : '')
     setFormEventLink(item.event_link || '')
     setFormBadgeLabel(item.badge_label || '')
     setFormStatus(item.status || 'Aktif (Tampil)')
+    setFormError(null)
     setFormImageFile(null)
     setFormImagePreview(item.image_url || item.image || null)
     setViewMode('form')
@@ -208,6 +270,22 @@ export default function AdminBeritaArtikel({
     e.preventDefault()
     if (!formTitle.trim() || isSubmitting) return
 
+    setFormError(null)
+    if (formType === 'webinar') {
+      if (!formEventDate) {
+        setFormError('Tanggal pelaksanaan event wajib diisi.')
+        return
+      }
+      if (!formEventTime || !formEventEndTime) {
+        setFormError('Waktu mulai dan waktu selesai (WITA) wajib diisi.')
+        return
+      }
+      if (formEventEndTime <= formEventTime) {
+        setFormError('Waktu selesai harus lebih besar dari waktu mulai.')
+        return
+      }
+    }
+
     setIsSubmitting(true)
 
     let finalContent = formContent
@@ -223,13 +301,16 @@ export default function AdminBeritaArtikel({
     }
     formData.append('excerpt', formExcerpt.trim())
     formData.append('content', finalContent)
-    formData.append('status', formStatus)
+    if (formType !== 'webinar') {
+      formData.append('status', formStatus)
+    }
 
     if (formType === 'berita') {
       formData.append('read_time', formReadTime.trim())
     } else if (formType === 'webinar') {
       formData.append('event_date', formEventDate.trim())
       formData.append('event_time', formEventTime.trim())
+      formData.append('event_end_time', formEventEndTime.trim())
       formData.append('event_link', formEventLink.trim())
       formData.append('badge_label', formBadgeLabel.trim() || 'LIVE WEBINAR')
     } else if (formType === 'pengumuman') {
@@ -492,11 +573,16 @@ export default function AdminBeritaArtikel({
                               <div className="text-gray-800 font-medium truncate flex items-center gap-1.5">
                                 <Calendar size={13} className="text-gray-400 shrink-0" />
                                 <span>
-                                  {item.type === 'webinar' && item.event_date
-                                    ? item.event_date
+                                  {item.type === 'webinar' && (item.formatted_event_date || item.event_date)
+                                    ? (item.formatted_event_date || item.event_date)
                                     : item.formatted_date || item.created_at || '-'}
                                 </span>
                               </div>
+                              {item.type === 'webinar' && (item.formatted_event_time || item.event_time) && (
+                                <div className="text-gray-400 text-[11px] font-normal mt-0.5 truncate">
+                                  {item.formatted_event_time || item.event_time}
+                                </div>
+                              )}
                               {item.type === 'berita' && item.read_time && (
                                 <div className="text-gray-400 text-[11px] font-normal mt-0.5 truncate">
                                   {item.read_time}
@@ -504,14 +590,32 @@ export default function AdminBeritaArtikel({
                               )}
                             </td>
                             <td className="py-3.5 px-3 text-center">
-                              <span
-                                className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${item.status === 'Aktif (Tampil)'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : 'bg-gray-100 text-gray-500 border border-gray-200'
+                              {item.type === 'webinar' ? (
+                                <span
+                                  className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                                    item.event_status === 'ongoing'
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : item.event_status === 'upcoming'
+                                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                      : 'bg-gray-100 text-gray-500 border border-gray-200'
                                   }`}
-                              >
-                                {item.status}
-                              </span>
+                                >
+                                  {item.event_status === 'ongoing'
+                                    ? 'Berlangsung'
+                                    : item.event_status === 'upcoming'
+                                    ? 'Akan Datang'
+                                    : 'Selesai'}
+                                </span>
+                              ) : (
+                                <span
+                                  className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${item.status === 'Aktif (Tampil)'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-gray-100 text-gray-500 border border-gray-200'
+                                    }`}
+                                >
+                                  {item.status}
+                                </span>
+                              )}
                             </td>
                             <td className="py-3.5 px-3 text-center">
                               <div className="flex items-center justify-center gap-2.5">
@@ -775,30 +879,123 @@ export default function AdminBeritaArtikel({
                     <Ticket size={16} className="text-rose-600" />
                     <span>Konfigurasi Pelaksanaan Webinar</span>
                   </div>
+                  {formError && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+                      {formError}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="block text-xs font-bold text-gray-700 mb-1.5">
                         Tanggal Pelaksanaan Event <span className="text-rose-500">*</span>
                       </label>
-                      <input
-                        type="text"
-                        value={formEventDate}
-                        onChange={(e) => setFormEventDate(e.target.value)}
-                        placeholder="Contoh: Sabtu, 24 Oktober 2026"
-                        className="w-full rounded-xl border border-gray-200 px-3.5 py-2 text-xs text-gray-800 bg-white focus:outline-none focus:border-blue-500"
-                      />
+                      <div className="relative w-full sm:w-64">
+                        <input
+                          type="text"
+                          required
+                          inputMode="numeric"
+                          placeholder="dd/mm/yyyy"
+                          value={formEventDateDisplay}
+                          onChange={(e) => handleEventDateDisplayChange(e.target.value)}
+                          className="w-full rounded-xl border border-gray-200 pl-3.5 pr-10 py-2 text-xs text-gray-800 bg-white focus:outline-none focus:border-blue-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={openEventDatePicker}
+                          aria-label="Pilih tanggal pelaksanaan event"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-600 transition-colors cursor-pointer"
+                        >
+                          <Calendar size={15} />
+                        </button>
+                        <input
+                          ref={eventDateInputRef}
+                          type="date"
+                          tabIndex={-1}
+                          value={formEventDate}
+                          onChange={(e) => {
+                            const iso = e.target.value
+                            setFormEventDate(iso)
+                            setFormEventDateDisplay(formatIsoToDmy(iso))
+                          }}
+                          className="sr-only"
+                        />
+                      </div>
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                        Jam / Waktu Pelaksanaan <span className="text-rose-500">*</span>
+                        Waktu Mulai (WITA) <span className="text-rose-500">*</span>
                       </label>
-                      <input
-                        type="text"
-                        value={formEventTime}
-                        onChange={(e) => setFormEventTime(e.target.value)}
-                        placeholder="Contoh: 09.00 - 11.30 WITA"
-                        className="w-full rounded-xl border border-gray-200 px-3.5 py-2 text-xs text-gray-800 bg-white focus:outline-none focus:border-blue-500"
-                      />
+                      <div className="flex items-center gap-2">
+                        <select
+                          required
+                          value={startHour}
+                          onChange={(e) =>
+                            setFormEventTime(e.target.value ? `${e.target.value}:${startMinute || '00'}` : '')
+                          }
+                          className="w-24 rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-800 bg-white focus:outline-none focus:border-blue-500"
+                        >
+                          <option value="">Jam</option>
+                          {hours24.map((h) => (
+                            <option key={h} value={h}>
+                              {h}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="font-bold text-gray-400">:</span>
+                        <select
+                          required
+                          value={startMinute}
+                          onChange={(e) =>
+                            setFormEventTime(e.target.value ? `${startHour || '08'}:${e.target.value}` : '')
+                          }
+                          className="w-24 rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-800 bg-white focus:outline-none focus:border-blue-500"
+                        >
+                          <option value="">Menit</option>
+                          {minutes60.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                        Waktu Selesai (WITA) <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <select
+                          required
+                          value={endHour}
+                          onChange={(e) =>
+                            setFormEventEndTime(e.target.value ? `${e.target.value}:${endMinute || '00'}` : '')
+                          }
+                          className="w-24 rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-800 bg-white focus:outline-none focus:border-blue-500"
+                        >
+                          <option value="">Jam</option>
+                          {hours24.map((h) => (
+                            <option key={h} value={h}>
+                              {h}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="font-bold text-gray-400">:</span>
+                        <select
+                          required
+                          value={endMinute}
+                          onChange={(e) =>
+                            setFormEventEndTime(e.target.value ? `${endHour || '10'}:${e.target.value}` : '')
+                          }
+                          className="w-24 rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-800 bg-white focus:outline-none focus:border-blue-500"
+                        >
+                          <option value="">Menit</option>
+                          {minutes60.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1.5">
@@ -814,17 +1011,20 @@ export default function AdminBeritaArtikel({
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                        Label Badge Status Event
+                        Label Jenis Event
                       </label>
                       <input
                         type="text"
                         value={formBadgeLabel}
                         onChange={(e) => setFormBadgeLabel(e.target.value)}
-                        placeholder="Contoh: LIVE WEBINAR, SEGERA HADIR"
+                        placeholder="Contoh: LIVE WEBINAR, WORKSHOP, TALKSHOW"
                         className="w-full rounded-xl border border-gray-200 px-3.5 py-2 text-xs text-gray-800 bg-white focus:outline-none focus:border-blue-500"
                       />
                     </div>
                   </div>
+                  <p className="text-[11px] text-rose-800/80">
+                    Status tampil diatur otomatis berdasarkan tanggal dan jam pelaksanaan (WITA). Maksimal 5 event terdekat yang akan datang atau sedang berlangsung akan tampil di landing page.
+                  </p>
                 </div>
               )}
 
@@ -893,7 +1093,7 @@ export default function AdminBeritaArtikel({
                 </div>
               )}
 
-              {formType !== 'berita' && (
+              {formType === 'pengumuman' && (
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1.5">
                     Status Publikasi
